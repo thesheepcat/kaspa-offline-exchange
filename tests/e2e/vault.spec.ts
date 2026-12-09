@@ -116,7 +116,7 @@ test('offers no exchange action when the engine cannot be loaded', async () => {
   await expect(page.getByText('The verification engine could not be loaded.')).toHaveCount(0);
 });
 
-test('offers Mainnet, but not as the default', async () => {
+test('offers Mainnet besides Testnet 10', async () => {
   await page.evaluate(() => (location.hash = '#/settings'));
   const network = page.getByLabel('Network for new exchanges');
   await expect(network).toHaveValue('testnet-10');

@@ -288,10 +288,11 @@ describe('refund (section 8.7)', () => {
 
 describe('settings', () => {
   it('falls back to safe values', () => {
-    const enabled = ['testnet-10'] as const;
-    const defaults = { schemaVersion: 1, network: 'testnet-10', connection: 'auto', nodeAddress: {}, theme: 'light' };
+    const enabled = ['mainnet', 'testnet-10'] as const;
+    const defaults = { schemaVersion: 1, network: 'mainnet', connection: 'auto', nodeAddress: {}, theme: 'light' };
     expect(readSettings(null, enabled)).toEqual(defaults);
-    expect(readSettings({ network: 'mainnet', connection: 1, nodeAddress: { mainnet: 'x', 'testnet-10': 5 }, theme: 'x' }, enabled)).toEqual(defaults);
+    expect(readSettings({ network: 'simnet', connection: 1, nodeAddress: { simnet: 'x', 'testnet-10': 5 }, theme: 'x' }, enabled)).toEqual(defaults);
+    expect(readSettings({ network: 'testnet-10' }, enabled).network).toBe('testnet-10');
     expect(readSettings({ connection: 'own', nodeAddress: { 'testnet-10': 'a' } }, enabled)).toMatchObject({ connection: 'own', nodeAddress: { 'testnet-10': 'a' } });
   });
 });

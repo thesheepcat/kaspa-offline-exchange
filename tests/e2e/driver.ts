@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,6 +8,7 @@ import { _electron as electron, expect, type ElectronApplication, type Page } fr
 
 export const { KOX_ELECTRON } = process.env;
 const folders: string[] = [];
+const LAUNCH_ATTEMPTS = 5;
 
 export function newFolder(): string {
   const folder = mkdtempSync(path.join(tmpdir(), 'kox-e2e-'));
@@ -25,17 +27,39 @@ export class Kox {
     readonly page: Page,
   ) {}
 
+  /**
+   * On Windows, the helper processes of an app that was just killed can hold the profile for a moment. A new app then
+   * finds the single-instance lock taken and quits at once, so the launch is tried again before it counts as failed.
+   */
   static async start(profile: string): Promise<Kox> {
     const flags = [`--user-data-dir=${profile}`];
-    const app = await electron.launch(KOX_ELECTRON ? { executablePath: KOX_ELECTRON, args: flags } : { args: [...flags, '.'] });
-    return new Kox(app, await app.firstWindow());
+    for (let attempt = 1; ; attempt++) {
+      let app: ElectronApplication | null = null;
+      try {
+        app = await electron.launch(KOX_ELECTRON ? { executablePath: KOX_ELECTRON, args: flags } : { args: [...flags, '.'] });
+        return new Kox(app, await app.firstWindow());
+      } catch (error) {
+        await app?.close().catch(() => undefined);
+        if (attempt === LAUNCH_ATTEMPTS) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 1_000));
+      }
+    }
   }
 
   /** No chance to finish anything, as in a crash or a power cut. */
   async kill(): Promise<void> {
     const process_ = this.app.process();
     const exited = once(process_, 'exit');
-    process_.kill('SIGKILL');
+    if (process.platform === 'win32') {
+      // Ends the helper processes too, as a power cut would. Killing only the main process leaves them running.
+      try {
+        execFileSync('taskkill', ['/T', '/F', '/PID', String(process_.pid)], { stdio: 'ignore' });
+      } catch {
+        // already gone
+      }
+    } else {
+      process_.kill('SIGKILL');
+    }
     await exited;
   }
 
@@ -63,9 +87,10 @@ export class Kox {
     await expect(this.heading('Exchanges')).toBeVisible();
   }
 
-  /** Nothing listens there, so that tests never ask a public node about their invented exchanges. */
+  /** Testnet 10, and a node where nothing listens, so that tests never ask a public node about their invented exchanges. */
   async useUnreachableNode(): Promise<void> {
     await this.link('Settings').click();
+    await this.page.getByLabel('Network for new exchanges').selectOption('testnet-10');
     await this.page.getByLabel('Your Kaspa node').check();
     await this.field('Node address').fill('127.0.0.1:1');
     await expect(this.page.getByText('Connects to ws://127.0.0.1:1')).toBeVisible();

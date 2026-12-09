@@ -1,3 +1,3 @@
 ### Release notes
 
-- New exchanges use **Testnet 10** by default. Mainnet can be chosen in the settings, and then **real KAS is used**.
+- New exchanges use **Mainnet** by default, so **real KAS is used**. Testnet 10 can be chosen in the settings.

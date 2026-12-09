@@ -22,6 +22,10 @@ test('has accessible pages before and after the password is set', async () => {
   await expect(kox.heading('Set a password')).toBeFocused();
   await kox.checkPage();
   await kox.setPassword(PASSWORD);
+  await kox.link('Settings').click();
+  await expect(kox.page.getByLabel('Network for new exchanges')).toHaveValue('mainnet');
+  await expect(kox.page.getByText('Real KAS will be used.')).toBeVisible();
+  await kox.link('Back').click();
   await kox.useUnreachableNode();
   await kox.checkPage();
   for (const [link, title] of [['Buy', 'New purchase'], ['Sell', 'New sale'], ['Restore backup', 'Restore backup'], ['Settings', 'Settings']] as const) {

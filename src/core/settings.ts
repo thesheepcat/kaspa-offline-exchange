@@ -9,7 +9,7 @@ export interface Settings {
   theme: 'light' | 'dark';
 }
 
-export const DEFAULT_SETTINGS: Settings = { schemaVersion: 1, network: 'testnet-10', connection: 'auto', nodeAddress: {}, theme: 'light' };
+export const DEFAULT_SETTINGS: Settings = { schemaVersion: 1, network: 'mainnet', connection: 'auto', nodeAddress: {}, theme: 'light' };
 
 /** Settings hold no funds, so anything unusable simply falls back to its default. */
 export function readSettings(value: Record<string, unknown> | null, enabled: readonly NetworkId[]): Settings {
