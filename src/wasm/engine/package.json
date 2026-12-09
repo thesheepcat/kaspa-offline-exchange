@@ -1,0 +1,17 @@
+{
+  "name": "kaspa-txscript-engine-wasm",
+  "type": "module",
+  "description": "WebAssembly bindings for the Kaspa TxScriptEngine",
+  "version": "0.2.0",
+  "license": "ISC",
+  "files": [
+    "kaspa_txscript_engine_bg.wasm",
+    "kaspa_txscript_engine.js",
+    "kaspa_txscript_engine.d.ts"
+  ],
+  "main": "kaspa_txscript_engine.js",
+  "types": "kaspa_txscript_engine.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

@@ -1,0 +1,23 @@
+node_modules/
+dist/
+release/
+test-results/
+playwright-report/
+.simnet/
+*.log
+*.local
+.env*
+.DS_Store
+.idea/
+.vscode/
+.claude/
+
+# Signing material must never be committed
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+keystore.properties
+
+kaspa-offline-exchange.SPEC.md

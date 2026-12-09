@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Kaspa Offline Exchange</string>
+    <string name="title_activity_main">Kaspa Offline Exchange</string>
+    <string name="package_name">org.kaspa.offlineexchange</string>
+    <string name="custom_url_scheme">org.kaspa.offlineexchange</string>
+</resources>

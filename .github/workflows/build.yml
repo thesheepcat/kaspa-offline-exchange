@@ -1,0 +1,169 @@
+name: Build
+
+# Pull requests: checks only.
+# Push to dev:   checks, then packages as downloadable artifacts.
+# Push to main:  the same, plus a draft release that the owner reviews and publishes.
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - name: Install Electron with its sandbox helper
+        run: |
+          npx install-electron
+          sudo chown root:root node_modules/electron/dist/chrome-sandbox
+          sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+      - run: xvfb-run -a npm run test:e2e
+
+  linux:
+    needs: check
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run electron:linux
+      - name: Test the packaged app
+        env:
+          KOX_ELECTRON: ${{ github.workspace }}/release/linux-unpacked/kaspa-offline-exchange
+        run: |
+          sudo chown root:root release/linux-unpacked/chrome-sandbox
+          sudo chmod 4755 release/linux-unpacked/chrome-sandbox
+          xvfb-run -a npx playwright test
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: |
+            release/*.AppImage
+            release/*.deb
+          if-no-files-found: error
+          retention-days: 30
+
+  windows:
+    needs: check
+    if: github.event_name != 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run electron:win
+      - name: Test the packaged app
+        env:
+          KOX_ELECTRON: ${{ github.workspace }}\release\win-unpacked\Kaspa Offline Exchange.exe
+        run: npx playwright test
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: release/*.exe
+          if-no-files-found: error
+          retention-days: 30
+
+  android:
+    needs: check
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      signed: ${{ steps.build.outputs.signed }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - name: Build the APK
+        id: build
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::No Android signing key is configured. Building a debug APK for tests, and no release is created."
+            npm run android:debug
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          export KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
+          trap 'rm -f "$KEYSTORE_FILE"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_FILE"
+          npm run android:release
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          certificate=$("$apksigner" verify --print-certs android/app/build/outputs/apk/release/*.apk)
+          printf '### APK signing certificate\n\n```\n%s\n```\n' "$(grep '^Signer' <<< "$certificate")" >> "$GITHUB_STEP_SUMMARY"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: android/app/build/outputs/apk/*/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    needs: [check, linux, windows, android]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.android.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+      - name: Create the draft release
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          draft=$(gh release list --limit 100 --json tagName,isDraft --jq ".[] | select(.tagName == \"$tag\") | .isDraft")
+          if [ "$draft" = false ]; then
+            echo "::warning::$tag is already published and is left unchanged. Raise the version in package.json for a new release."
+            exit 0
+          fi
+          if [ "$draft" = true ]; then gh release delete "$tag" --yes; fi
+          mkdir packages
+          find artifacts -type f -exec mv -t packages {} +
+          (cd packages && sha256sum -- * > ../SHA256SUMS)
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Release $tag" \
+            --notes-file .github/release-notes.md packages/* SHA256SUMS

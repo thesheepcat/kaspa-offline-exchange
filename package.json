@@ -1,0 +1,108 @@
+{
+  "name": "kaspa-offline-exchange",
+  "productName": "Kaspa Offline Exchange",
+  "description": "Trade an item for KAS when neither person has internet access at the meeting",
+  "private": true,
+  "license": "ISC",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "desktopName": "kaspa-offline-exchange.desktop",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc -b",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:simnet": "vitest run --config vitest.simnet.config.ts",
+    "test:e2e": "tsc -b && vite build --mode test-build && playwright test",
+    "build": "tsc -b && vite build",
+    "build:android": "tsc -b && vite build --mode android",
+    "fetch-wasm": "node scripts/fetch-wasm.mjs",
+    "electron": "npm run build && electron .",
+    "electron:linux": "npm run build && electron-builder --linux --x64 --publish never",
+    "electron:win": "npm run build && electron-builder --win --x64 --publish never",
+    "android:sync": "npm run build:android && cap sync android",
+    "android:debug": "npm run android:sync && cd android && ./gradlew assembleDebug",
+    "android:release": "npm run android:sync && cd android && ./gradlew assembleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/clipboard": "^7.0.4",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/filesystem": "^7.1.9",
+    "@capacitor/share": "^7.0.4",
+    "jsqr": "^1.4.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^7.18.7"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
+    "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.65.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^22.20.7",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "axe-core": "^4.14.1",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "fflate": "^0.8.4",
+    "globals": "^17.15.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.75.0",
+    "vite": "^7.3.8",
+    "vitest": "^4.1.12"
+  },
+  "build": {
+    "appId": "org.kaspa.offlineexchange",
+    "productName": "Kaspa Offline Exchange",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json",
+      "!node_modules/**/*"
+    ],
+    "artifactName": "kaspa-offline-exchange-${version}-${os}-${arch}.${ext}",
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "build/icons",
+      "category": "Finance",
+      "syncDesktopName": true,
+      "executableName": "kaspa-offline-exchange",
+      "maintainer": "thesheepcat <thesheepcat@users.noreply.github.com>"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "artifactName": "kaspa-offline-exchange-${version}-windows-setup-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "kaspa-offline-exchange-${version}-windows-portable-${arch}.${ext}"
+    }
+  },
+  "homepage": "https://github.com/thesheepcat/kaspa-offline-exchange",
+  "author": {
+    "name": "thesheepcat"
+  }
+}
