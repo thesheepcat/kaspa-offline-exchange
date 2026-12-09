@@ -17,9 +17,7 @@ Two people agree online to trade an item, such as a bicycle, for KAS, and then m
 - **A, the buyer**, does not want to pay before seeing the item.
 - **B, the seller**, does not want to hand over the item before being sure of the payment.
 
-With an ordinary transfer, one of them must trust the other. At the meeting, B would also need internet access to see
-the payment arrive, which is often missing: in a basement, a market or abroad without roaming. The app removes both
-problems: **nobody has to trust the other person, and nobody needs a connection at the meeting.**
+With an ordinary transfer, one of them must trust the other. At the meeting, B would also need internet access to see the payment arrive, which is often missing: in a basement, a market or abroad without roaming. The app removes both problems: **nobody has to trust the other person, and nobody needs a connection at the meeting.**
 
 ## 2. The solution
 
@@ -31,9 +29,7 @@ Before the meeting, A locks the coins in an on-chain contract. The contract allo
 | **A** takes them back | Only after an expiry date, for example 3 days later | A's own key |
 
 At the meeting, A inspects the item and then reveals the secret on screen, as a QR code or 24 words. B's app checks
-**offline** that the secret really unlocks the coins: it builds and signs B's transaction and runs it through the same
-script engine that Kaspa nodes use. Only when the result is green does B hand over the item. Later, once online again,
-B's app sends the transaction and the coins arrive in B's wallet.
+**offline** that the secret really unlocks the coins: it builds and signs B's transaction and runs it through the same script engine that Kaspa nodes use. Only when the result is green does B hand over the item. Later, once online again, B's app sends the transaction and the coins arrive in B's wallet.
 
 Each person is protected:
 
@@ -182,8 +178,7 @@ The same script in bytes, from the test vector in [src/core/testVector.ts](src/c
 | `ac` | `OP_CHECKSIG` | Checks A's Schnorr signature |
 | `68` | `OP_ENDIF` | End |
 
-That is 118 bytes in total. The coins are not sent to this script directly but to its hash. The contract address is a
-`kaspa:p…` address (P2SH), whose locking script is:
+That is 118 bytes in total. The coins are not sent to this script directly but to its hash. The contract address is a `kaspa:p…` address (P2SH), whose locking script is:
 
 ```text
 OP_BLAKE2B                             ; aa: hash the script that the spender reveals
@@ -191,13 +186,11 @@ OP_BLAKE2B                             ; aa: hash the script that the spender re
 OP_EQUAL                               ; 87: the revealed script must be exactly the contract
 ```
 
-So nobody can see the terms on chain until the coins are spent, and the spender must reveal the exact script. Changing
-any term, such as the expiry or a key, gives another address, and B's app would refuse the contract text.
+So nobody can see the terms on chain until the coins are spent, and the spender must reveal the exact script. Changing any term, such as the expiry or a key, gives another address, and B's app would refuse the contract text.
 
 ### 4.2 The spending scripts
 
-Both spending transactions have one input, the contract coin, and one output. They use transaction version 0, sequence
-0 on the input and `sigOpCount` 1. The fee is taken from the locked amount.
+Both spending transactions have one input, the contract coin, and one output. They use transaction version 0, sequence 0 on the input and `sigOpCount` 1. The fee is taken from the locked amount.
 
 **B collects the coins** (lock time 0, allowed at any time, also after the expiry while the coin is still there):
 
@@ -236,9 +229,7 @@ OP_FALSE                               ; 00: pushes an empty item, choose the OP
 | `<refundPubKey>`, `OP_CHECKSIG` | `1`, success |
 
 Two rules work together on A's side. The script demands that the transaction's lock time is at least `expiryMs`, and
-the network accepts a transaction only when its lock time has passed, measured by the network's past median time. That
-time runs about 2 to 2.5 minutes behind the clock, so a refund becomes possible a few minutes after the displayed
-expiry. Setting the input's sequence to its maximum would switch the lock time off, and `OP_CHECKLOCKTIMEVERIFY` then fails.
+the network accepts a transaction only when its lock time has passed, measured by the network's past median time. That time runs about 2 to 2.5 minutes behind the clock, so a refund becomes possible a few minutes after the displayed expiry. Setting the input's sequence to its maximum would switch the lock time off, and `OP_CHECKLOCKTIMEVERIFY` then fails.
 
 Because each signature covers the whole transaction, nobody who sees it, such as a node, can change its destination,
 amount or lock time without making it invalid.
@@ -247,23 +238,17 @@ amount or lock time without making it invalid.
 
 1. **Before the meeting**, online: B's app rebuilds the script from the terms, derives the address and asks a synced
    node with a UTXO index whether **that exact coin** is at **that address** with the expected amount. It must have
-   6,000 confirmations (DAA score), about 10 minutes. From then on the coin can only move with the secret and B's key, or
-   with A's key after the expiry.
-2. **At the meeting**, offline: the app checks the secret against `secretHash`, builds the transaction that pays B, signs
-   it, and runs it through [kaspa-txscript-engine-wasm](https://github.com/thesheepcat/kaspa-txscript-engine-wasm). This is
-   Kaspa's own script engine (`kaspa-txscript` 2.2.0) compiled to WebAssembly, the code that nodes use to check scripts.
+   6,000 confirmations (DAA score), about 10 minutes. From then on the coin can only move with the secret and B's key, or    with A's key after the expiry.
+2. **At the meeting**, offline: the app checks the secret against `secretHash`, builds the transaction that pays B, signs it, and runs it through [kaspa-txscript-engine-wasm](https://github.com/thesheepcat/kaspa-txscript-engine-wasm). This is    Kaspa's own script engine (`kaspa-txscript` 2.2.0) compiled to WebAssembly, the code that nodes use to check scripts.
    [src/core/validate.ts](src/core/validate.ts) adds the checks that cover the rest of the transaction: version,
    recomputed ID, inputs, outputs, amounts and the script size limits of the network.
-3. The app compares the transaction ID and the fee from the engine with its own, checks the device clock and the time
-   left, and **stores the secret and the signed transaction, encrypted, before** it shows the result. If the app crashes
-   after a green result, B can still collect the coins.
+3. The app compares the transaction ID and the fee from the engine with its own, checks the device clock and the time left, and **stores the secret and the signed transaction, encrypted, before** it shows the result. If the app crashes after a green result, B can still collect the coins.
 
 A correct result is never assumed: any exception, a missing engine, a failed write or an unexpected value gives red.
 Without the engine, the app does not allow buying or selling at all.
 
 The clock matters because the contract expires. At each online check, the app compares the device clock with the
-network's time, and it refuses "Ready to meet" if they differ by more than 10 minutes. Offline, a clock that runs earlier
-than at the last online check gives red.
+network's time, and it refuses "Ready to meet" if they differ by more than 10 minutes. Offline, a clock that runs earlier than at the last online check gives red.
 
 ### 4.4 Data passed between the users
 
@@ -275,32 +260,24 @@ than at the last online check gives red.
 | Backup | `KOXB1.<base64url JSON>.<checksum>` | The exchange and its private data, encrypted with the password |
 
 All imported text is treated as untrusted: it is limited to 10 KB, checked field by field and shown only as plain text.
-The checksums only detect incomplete copies; the security comes from rebuilding and checking everything. The 24 words use
-the BIP-39 word list, but the app labels them "Exchange secret, not a wallet recovery phrase".
+The checksums only detect incomplete copies; the security comes from rebuilding and checking everything. The 24 words use the BIP-39 word list, but the app labels them "Exchange secret, not a wallet recovery phrase".
 
 ### 4.5 Keys, storage and backups
 
 - Every exchange uses **new temporary keys** created by the Kaspa SDK. Coins never stay at them: B's payout and A's
   refund go straight to the users' own wallets.
-- Data is stored in IndexedDB with strict durability. Private keys, secrets and signed transactions are encrypted with
-  AES-256-GCM using a data key, which is protected by the password through PBKDF2-SHA-256 with 600,000 iterations. All of
-  this uses the Web Crypto API only.
-- The app locks after 15 minutes without activity, and asks for the password again before showing a key or the secret.
-  The secret is hidden after 2 minutes, or when the app goes to the background.
+- Data is stored in IndexedDB with strict durability. Private keys, secrets and signed transactions are encrypted with AES-256-GCM using a data key, which is protected by the password through PBKDF2-SHA-256 with 600,000 iterations. All of this uses the Web Crypto API only.
+- The app locks after 15 minutes without activity, and asks for the password again before showing a key or the secret. The secret is hidden after 2 minutes, or when the app goes to the background.
 - **A backup must be saved before the contract address is shown**, so that a lost device never means lost coins. A
   backup can be restored on any device, and it is enough for A's refund or B's collection.
-- On Android, screenshots and the app preview are blocked. The app never sends a key or the secret over the network and
-  never logs them, except for the secret inside B's final transaction, as the contract requires.
+- On Android, screenshots and the app preview are blocked. The app never sends a key or the secret over the network and never logs them, except for the secret inside B's final transaction, as the contract requires.
 
 ### 4.6 Node access
 
-- The app connects only to the node chosen in the settings: the public Kaspa resolver, or your own node. It checks that
-  the node is on the expected network, synced and running with a UTXO index.
+- The app connects only to the node chosen in the settings: the public Kaspa resolver, or your own node. It checks that the node is on the expected network, synced and running with a UTXO index.
 - It connects only while it needs data, and disconnects when locked or in the background.
-- A node could lie about the contract. The app names the node it used and lets B check again with another one. Your own
-  node needs `--utxoindex` and `--rpclisten-borsh=0.0.0.0`.
-- Each transaction is stored before it is sent, so a retry after a timeout sends the same transaction. The app reads the
-  node's answers: already submitted, conflict, fee too low, too early and so on.
+- A node could lie about the contract. The app names the node it used and lets B check again with another one. Your own node needs `--utxoindex` and `--rpclisten-borsh=0.0.0.0`.
+- Each transaction is stored before it is sent, so a retry after a timeout sends the same transaction. The app reads the node's answers: already submitted, conflict, fee too low, too early and so on.
 - The network fee is twice the minimum, or more if the node reports a higher fee rate. It is about 0.0037 KAS for
   collecting or refunding.
 
@@ -338,8 +315,7 @@ restored elsewhere. Packages come from GitHub Actions (see below); there is no a
 
 ### WebAssembly modules
 
-The app depends on two WebAssembly modules, which are committed to the repository so that builds are reproducible and
-work offline:
+The app depends on two WebAssembly modules, which are committed to the repository so that builds are reproducible and work offline:
 
 | Folder | Source | Use |
 |---|---|---|
@@ -373,12 +349,9 @@ kaspad --simnet --utxoindex --enable-unsynced-mining --nodnsseed --disable-upnp 
 
 `npm run android:debug` needs `ANDROID_HOME`, for example `/usr/lib/android-sdk`, and `JAVA_HOME` pointing to JDK 21.
 
-`npm run test:e2e` leaves a test build in `dist/`, marked by a red banner. It adds the private test network. Every
-packaging command builds the normal app again.
+`npm run test:e2e` leaves a test build in `dist/`, marked by a red banner. It adds the private test network. Every packaging command builds the normal app again.
 
-Optional end-to-end checks: `KOX_ONLINE=1` uses the public resolver, and `KOX_NODE=192.168.1.250` uses a Testnet 10 node
-on your network. `KOX_SIMNET=ws://127.0.0.1:27510 npm run test:e2e -- full-flow` runs a whole exchange between two users on
-the private node. `KOX_ELECTRON=<path>` tests a packaged executable instead of the working copy.
+Optional end-to-end checks: `KOX_ONLINE=1` uses the public resolver, and `KOX_NODE=192.168.1.250` uses a Testnet 10 node on your network. `KOX_SIMNET=ws://127.0.0.1:27510 npm run test:e2e -- full-flow` runs a whole exchange between two users on the private node. `KOX_ELECTRON=<path>` tests a packaged executable instead of the working copy.
 
 All icons are drawn from `build/icon.svg` by `node scripts/make-icons.mjs`.
 
@@ -398,13 +371,9 @@ Run `scripts/install-electron-linux.sh` once instead.
 
 ### Packages from GitHub Actions
 
-[build.yml](.github/workflows/build.yml) runs the checks on every pull request. A push to `dev` or `main` also builds the
-Linux, Windows and Android packages, and tests the packaged desktop apps. Download them from the run's "Artifacts" section.
+[build.yml](.github/workflows/build.yml) runs the checks on every pull request. A push to `dev` or `main` also builds the Linux, Windows and Android packages, and tests the packaged desktop apps. Download them from the run's "Artifacts" section.
 
-A push to `main` creates a **draft** release named after the version in `package.json`, with the text of
-[release-notes.md](.github/release-notes.md). Complete the [release checklist](docs/release-checklist.md) with its
-packages, then publish it by hand. No release is created while the Android signing key is missing, and a published
-version is never overwritten.
+A push to `main` creates a **draft** release named after the version in `package.json`, with the text of [release-notes.md](.github/release-notes.md). Complete the [release checklist](docs/release-checklist.md) with its packages, then publish it by hand. No release is created while the Android signing key is missing, and a published version is never overwritten.
 
 Signed Android packages need these repository secrets. Without them the workflow builds a debug APK.
 
@@ -415,8 +384,7 @@ Signed Android packages need these repository secrets. Without them the workflow
 | `ANDROID_KEY_ALIAS` | Key alias |
 | `ANDROID_KEY_PASSWORD` | Key password |
 
-Create a new key for this app, keep a backup outside GitHub and never commit it. Android only installs updates signed
-with the same key. Each CI debug APK has a different one, so uninstall the previous debug APK first.
+Create a new key for this app, keep a backup outside GitHub and never commit it. Android only installs updates signed with the same key. Each CI debug APK has a different one, so uninstall the previous debug APK first.
 
 ### Platform check on a real device
 
